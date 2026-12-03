@@ -1,3 +1,10 @@
+## [1.49.1](https://github.com/project-david-ai/projectdavid-platform/compare/v1.49.0...v1.49.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **platform:** publish updated Core 1.69 image pins ([68ba09a](https://github.com/project-david-ai/projectdavid-platform/commit/68ba09aeb7147ab472bb641c316039cdc7d75cad))
+
 # [1.49.0](https://github.com/project-david-ai/projectdavid-platform/compare/v1.48.2...v1.49.0) (2026-12-03)
 
 
