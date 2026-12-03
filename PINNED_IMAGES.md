@@ -50,6 +50,13 @@ When intentionally upgrading an image:
 
 ## First-Party Images (thanosprime/*)
 
+WP005 target: Core `1.68.1` for all seven first-party services. The native
+CPU ingestion image is `thanosprime/projectdavid-core-ingestion-worker:1.68.1`.
+Registry verification: Linux amd64 child manifest
+`sha256:2d826c86a3efe184f1e195f7894e16f43a67ea0f88dcee8ba0d90c703dbb0cce`.
+This is a published manifest, not yet a verified distributed runtime. The
+historical digest table below is not a record of the 1.68.1 images.
+
 Built and published by Project David CI. Pinned by SHA256 digest per platform
 release. Rebuilt on every core push and version-tracked through semantic-release.
 

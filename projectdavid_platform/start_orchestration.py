@@ -329,6 +329,7 @@ class Orchestrator:
         "PROJECT_DAVID_PROVIDER_KEY_HMAC_KEY",
         "SMBCLIENT_PASSWORD",
         "SEARXNG_SECRET_KEY",
+        "INGESTION_QUERY_TOKEN",
     ]
 
     _GENERATED_TOOL_IDS = [
@@ -363,6 +364,7 @@ class Orchestrator:
         "SANDBOX_AUTH_SECRET",
         "SEARXNG_SECRET_KEY",
         "ADMIN_API_KEY",
+        "INGESTION_QUERY_TOKEN",
     }
 
     _INSECURE_VALUES = {
@@ -395,6 +397,7 @@ class Orchestrator:
         "CODE_EXECUTION_URL": "ws://sandbox:8000/ws/execute",
         "DISABLE_FIREJAIL": "true",
         "WEB_FAVICONS_ENABLED": "true",
+        "INGESTION_CPU_THREADS": "4",
         "SHARED_PATH": "./shared_data",
         "AUTO_MIGRATE": "1",
         "MYSQL_HOST": DEFAULT_DB_SERVICE_NAME,
@@ -490,6 +493,7 @@ class Orchestrator:
             "TOOL_COMPUTER",
             "TOOL_VECTOR_STORE_SEARCH",
         ],
+        "Native Vector Ingestion": ["INGESTION_QUERY_TOKEN", "INGESTION_CPU_THREADS"],
         "Other": ["PDAVID_VERSION", "LOG_LEVEL", "PYTHONUNBUFFERED"],
     }
 
@@ -948,7 +952,12 @@ class Orchestrator:
     def _get_all_services(self) -> List[str]:
         if not self.compose_config:
             return []
-        return list(self.compose_config.get("services", {}).keys())
+        names = list(self.compose_config.get("services", {}).keys())
+        overlay = getattr(self, "_reconciled_compose_overlay", None)
+        if overlay is not None:
+            additions = yaml.safe_load(overlay.read_text(encoding="utf-8")) or {}
+            names.extend(additions.get("services", {}).keys())
+        return list(dict.fromkeys(names))
 
     def _get_active_services(
         self,
@@ -1754,10 +1763,14 @@ class Orchestrator:
         for key in self._GENERATED_SECRETS:
             if os.environ.get(key, "") in self._INSECURE_VALUES:
                 self.log.error(
-                    "Insecure value for '%s'. Delete .env and re-run to regenerate.",
+                    "Insecure value for '%s'. Repair the setting; preserve existing credentials.",
                     key,
                 )
                 failed = True
+        token = os.environ.get("INGESTION_QUERY_TOKEN", "")
+        if re.fullmatch(r"[0-9a-f]{64}", token) is None or token == "0" * 64:
+            self.log.error("Invalid INGESTION_QUERY_TOKEN; refusing startup.")
+            failed = True
         if failed:
             raise SystemExit(1)
         for key in self._USER_REQUIRED:

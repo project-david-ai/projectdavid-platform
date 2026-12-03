@@ -4,11 +4,15 @@ use_default_settings:
       - google
       - bing
       - duckduckgo
+      - yahoo
+      - bing images
+      - duckduckgo images
+      - bing videos
+      - duckduckgo videos
+      - youtube
 
 server:
-  # This key is for searxng internal session signing — separate from the
-  # SEARXNG_SECRET_KEY env var used by Docker Compose.
-  secret_key: "BEMQzzKgCuYr5Q_h09Y_lw85MNv5pg4BSYITui4PzuQ"
+  secret_key: "yU4h-HIzEvmnLS7B1QX2KDdlGqd4CgMgPRwV84Jihos"
   bind_address: "0.0.0.0"
   port: 8080
   base_url: "http://searxng:8080/"
@@ -27,13 +31,36 @@ search:
 
 engines:
   - name: google
-    disabled: false
+    disabled: true
 
   - name: bing
-    disabled: false
+    disabled: true
 
   - name: duckduckgo
     disabled: true
+
+  - name: yahoo
+    disabled: false
+
+  - name: bing images
+    disabled: false
+    categories: [images]
+
+  - name: duckduckgo images
+    disabled: true
+    categories: [images]
+
+  - name: bing videos
+    disabled: true
+    categories: [videos]
+
+  - name: duckduckgo videos
+    disabled: true
+    categories: [videos]
+
+  - name: youtube
+    disabled: false
+    categories: [videos]
 
 redis:
   url: redis://redis:6379/1

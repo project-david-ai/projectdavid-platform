@@ -118,3 +118,65 @@ def test_reconcile_refuses_manually_owned_overlay(tmp_path):
             local_compose=local,
             overlay_path=overlay,
         )
+
+
+@pytest.mark.parametrize("bad", ["", "invalid", "z" * 64, "0" * 64, "A" * 64])
+def test_ingestion_token_invalid_never_rotated(tmp_path, bad):
+    path = tmp_path / ".env"
+    path.write_text(f"INGESTION_QUERY_TOKEN={bad}\n")
+    before = path.read_bytes()
+    with pytest.raises(module.RuntimeReconciliationError):
+        module.reconcile_env(
+            path, generated_names=["INGESTION_QUERY_TOKEN"], defaults={}
+        )
+    assert path.read_bytes() == before
+
+
+def test_ingestion_token_backfilled_once(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text("CUSTOM=keep\nINGESTION_CPU_THREADS=2\n")
+    kwargs = dict(
+        generated_names=["INGESTION_QUERY_TOKEN"],
+        defaults={"INGESTION_CPU_THREADS": "4"},
+    )
+    assert module.reconcile_env(path, **kwargs) == ("INGESTION_QUERY_TOKEN",)
+    values = dotenv_values(path)
+    assert len(bytes.fromhex(values["INGESTION_QUERY_TOKEN"])) == 32
+    assert values["INGESTION_CPU_THREADS"] == "2"
+    before = path.read_bytes()
+    assert module.reconcile_env(path, **kwargs) == ()
+    assert path.read_bytes() == before
+
+
+def test_ingestion_overlay_waits_for_matching_api_release(tmp_path):
+    base = tmp_path / "docker-compose.yml"
+    overlay = tmp_path / ".projectdavid-reconciled.yml"
+    packaged = """services:
+  api:
+    image: thanosprime/projectdavid-core-api:1.68.0
+    environment:
+      - INGESTION_QUERY_URL=http://ingestion-worker:9011
+      - OTHER=yes
+  ingestion-worker:
+    image: thanosprime/projectdavid-core-ingestion-worker:1.68.0
+"""
+    old = "services:\n  api:\n    image: thanosprime/projectdavid-core-api:1.67.1\n"
+    base.write_text(old)
+    assert module.reconcile_compose(
+        packaged_compose=packaged, local_compose=base, overlay_path=overlay
+    )
+    assert yaml.safe_load(overlay.read_text()) == {
+        "services": {"api": {"environment": ["OTHER=yes"]}}
+    }
+    assert base.read_text() == old
+    base.write_text(old.replace("1.67.1", "1.68.0"))
+    assert module.reconcile_compose(
+        packaged_compose=packaged, local_compose=base, overlay_path=overlay
+    )
+    additions = yaml.safe_load(overlay.read_text())["services"]
+    assert "ingestion-worker" in additions
+    assert (
+        "INGESTION_QUERY_URL=http://ingestion-worker:9011"
+        in additions["api"]["environment"]
+    )
+    assert base.read_text() == old.replace("1.67.1", "1.68.0")

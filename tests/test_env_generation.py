@@ -195,3 +195,15 @@ class TestEnvFileStructure:
             assert (
                 f"{key}=tool_" in generated_env
             ), f"Tool ID '{key}' not found or not prefixed with 'tool_'"
+
+
+def test_generated_ingestion_contract(generated_env):
+    from io import StringIO
+
+    from dotenv import dotenv_values
+
+    values = dotenv_values(stream=StringIO(generated_env))
+    token = values["INGESTION_QUERY_TOKEN"]
+    assert re.fullmatch(r"[0-9a-f]{64}", token)
+    assert token != "0" * 64
+    assert values["INGESTION_CPU_THREADS"] == "4"
