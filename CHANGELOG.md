@@ -1,3 +1,16 @@
+# [1.49.0](https://github.com/project-david-ai/projectdavid-platform/compare/v1.48.2...v1.49.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** pin platform images to Core 1.68.1 ([82a49e2](https://github.com/project-david-ai/projectdavid-platform/commit/82a49e28345893ce5d9218ad75ee1db1290fadf0))
+* **search:** reconcile multimodal SearXNG configuration ([ec8806c](https://github.com/project-david-ai/projectdavid-platform/commit/ec8806c4571a3a9dac8b427c97f0390736ec9990))
+
+
+### Features
+
+* **platform:** provision native Harrier ingestion on Core 1.68.0 ([7ea852d](https://github.com/project-david-ai/projectdavid-platform/commit/7ea852d7fa5e98beb6b762fa47059c67c7f47e4e))
+
 ## [1.48.2](https://github.com/project-david-ai/projectdavid-platform/compare/v1.48.1...v1.48.2) (2026-11-27)
 
 
