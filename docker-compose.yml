@@ -141,7 +141,7 @@ services:
       - my_custom_network
 
   api:
-    image: thanosprime/projectdavid-core-api:1.67
+    image: thanosprime/projectdavid-core-api:1.68.0
     container_name: fastapi_cosmic_catalyst
     restart: always
     env_file:
@@ -150,6 +150,9 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - SANDBOX_SERVER_URL=http://sandbox:8000
       - QDRANT_URL=http://qdrant:6333
+      - INGESTION_EMBEDDING_MODEL=microsoft/harrier-oss-v1-0.6b@f9b9dc8d367d443f2479d27aa5d8d2850c0774ee
+      - INGESTION_QUERY_URL=http://ingestion-worker:9011
+      - INGESTION_QUERY_TOKEN=${INGESTION_QUERY_TOKEN:?Generate the internal ingestion token}
       - REDIS_URL=redis://redis:6379/0
       - BROWSER_WS_ENDPOINT=ws://browser:3000
       - DEFAULT_SECRET_KEY=${DEFAULT_SECRET_KEY}
@@ -169,6 +172,13 @@ services:
       - SHARED_PATH=/app/shared_data
       - ASSISTANTS_BASE_URL=http://localhost:80
       - DOWNLOAD_BASE_URL=http://localhost:80/v1/files/download
+    # API entrypoint runs Alembic before the listener is available.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9000), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 30
     volumes:
       - ${SHARED_PATH:-./shared_data}:/app/shared_data
     depends_on:
@@ -189,8 +199,32 @@ services:
     networks:
       - my_custom_network
 
+  ingestion-worker:
+    image: thanosprime/projectdavid-core-ingestion-worker:1.68.0
+    restart: unless-stopped
+    stop_grace_period: 12m
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - QDRANT_URL=http://qdrant:6333
+      - SMBCLIENT_SERVER=${SMBCLIENT_SERVER:-samba}
+      - SMBCLIENT_SHARE=${SMBCLIENT_SHARE:-cosmic_share}
+      - SMBCLIENT_USERNAME=${SMBCLIENT_USERNAME:-samba_user}
+      - SMBCLIENT_PASSWORD=${SMBCLIENT_PASSWORD}
+      - INGESTION_EMBEDDING_MODEL=microsoft/harrier-oss-v1-0.6b@f9b9dc8d367d443f2479d27aa5d8d2850c0774ee
+      - INGESTION_QUERY_TOKEN=${INGESTION_QUERY_TOKEN:?Generate the internal ingestion token}
+      - INGESTION_CPU_THREADS=${INGESTION_CPU_THREADS:-4}
+    depends_on:
+      api:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      samba:
+        condition: service_started
+    networks:
+      - my_custom_network
+
   sandbox:
-    image: thanosprime/projectdavid-core-sandbox:1.67
+    image: thanosprime/projectdavid-core-sandbox:1.68.0
     container_name: sandbox_api
     restart: always
     cap_add:
@@ -236,7 +270,7 @@ services:
   # Digest will be pinned in PINNED_IMAGES.md after first production build.
   # ---------------------------------------------------------------------------
   router:
-    image: thanosprime/projectdavid-core-router:1.67
+    image: thanosprime/projectdavid-core-router:1.68.0
     container_name: pd_router
     restart: always
     environment:
@@ -280,7 +314,7 @@ services:
     # Worker machines join this node via Tailscale overlay — no SSH tunnel needed.
     # Tailscale state persisted in tailscale_state volume — IP stable across
     # container recreates, no re-auth required after first run.
-    image: thanosprime/projectdavid-core-inference-worker:1.67
+    image: thanosprime/projectdavid-core-inference-worker:1.68.0
     container_name: inference_worker
     restart: unless-stopped
     profiles: ["vllm", "training"]
@@ -348,7 +382,7 @@ services:
     # Fine-tuning job runner. Redis queue consumer.
     # No Ray ownership. No GPU authority. Depends on inference-worker for
     # Ray Serve deployment of fine-tuned models post-training.
-    image: thanosprime/projectdavid-core-training-worker:1.67
+    image: thanosprime/projectdavid-core-training-worker:1.68.0
     container_name: training_worker
     restart: unless-stopped
     profiles: ["training"]
@@ -390,7 +424,7 @@ services:
   training-api:
     # REST API for datasets, training jobs, and model registry.
     # No GPU required. Queries Ray via dashboard HTTP API only.
-    image: thanosprime/projectdavid-core-training-api:1.67
+    image: thanosprime/projectdavid-core-training-api:1.68.0
     container_name: training_api
     restart: unless-stopped
     profiles: ["vllm", "training"]

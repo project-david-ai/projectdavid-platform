@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import re
 import secrets
 from collections.abc import Mapping
 from pathlib import Path
@@ -59,6 +60,9 @@ def _validate_persistent_secret(name: str, value: str | None) -> None:
             ) from exc
         if len(raw) != 32 or len(value) != 64:
             raise RuntimeReconciliationError("Invalid provider fingerprint key")
+    if name == "INGESTION_QUERY_TOKEN":
+        if re.fullmatch(r"[0-9a-f]{64}", value) is None or value == "0" * 64:
+            raise RuntimeReconciliationError("Invalid internal ingestion token")
 
 
 def reconcile_env(
@@ -80,6 +84,7 @@ def reconcile_env(
         if name in present and name in {
             "PROJECT_DAVID_CREDENTIAL_KEY",
             "PROJECT_DAVID_PROVIDER_KEY_HMAC_KEY",
+            "INGESTION_QUERY_TOKEN",
         }:
             _validate_persistent_secret(name, present[name])
 
@@ -159,6 +164,36 @@ def reconcile_compose(
     if not isinstance(desired, Mapping) or not isinstance(current, Mapping):
         raise RuntimeReconciliationError("Compose root must be a mapping")
 
+    # Ingestion requires the matching API schema and transport. Existing local
+    # image pins are operator-owned: do not attach a new worker to an old API.
+    desired_services = desired.get("services", {})
+    current_services = current.get("services", {})
+    if (
+        "ingestion-worker" in desired_services
+        and "ingestion-worker" not in current_services
+    ):
+        wanted_api = desired_services.get("api", {})
+        local_api = current_services.get("api", {})
+        if local_api and (
+            local_api.get("image") != wanted_api.get("image") or "build" in local_api
+        ):
+            log.warning(
+                "Native ingestion deferred: align the local API image with %s "
+                "before enabling the packaged ingestion worker.",
+                wanted_api.get("image"),
+            )
+            desired_services.pop("ingestion-worker")
+            env = wanted_api.get("environment", [])
+            if isinstance(env, list):
+                wanted_api["environment"] = [
+                    item for item in env if not item.startswith("INGESTION_")
+                ]
+            elif isinstance(env, Mapping):
+                wanted_api["environment"] = {
+                    key: value
+                    for key, value in env.items()
+                    if not key.startswith("INGESTION_")
+                }
     additions = _new_elements(desired, current)
     new_text = (
         _COMPOSE_OVERLAY_HEADER + yaml.safe_dump(additions, sort_keys=False)
