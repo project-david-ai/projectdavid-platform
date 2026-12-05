@@ -25,6 +25,7 @@ jobs:
       github.event.workflow_run.head_branch == 'dev' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: automation
 
     steps:
       - name: Verify tested SHA is current and ahead of main
@@ -71,8 +72,15 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+
+          current_sha="$(gh api "repos/$GH_REPO/git/ref/heads/dev" --jq '.object.sha')"
+          if [[ "$current_sha" != "$TESTED_SHA" ]]; then
+            echo "Stale CI run; a newer dev commit must pass CI"
+            exit 0
+          fi
 
           existing="$(gh pr list --repo "$GH_REPO" --base main --head dev --state open --json number --jq '.[0].number // ""')"
 
