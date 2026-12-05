@@ -174,3 +174,48 @@ jobs:
           password: ${{ secrets.PROD_PYPI_TOKEN }}
           repository_url: ${{ env.PROD_PYPI_URL }}
           skip-existing: true
+
+      - name: Synchronize published main into dev
+        if: steps.gate.outputs.active == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          released_head=$(git rev-parse HEAD)
+          git fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/dev:refs/remotes/origin/dev
+          main_head=$(git rev-parse refs/remotes/origin/main)
+          dev_head=$(git rev-parse refs/remotes/origin/dev)
+
+          # Only synchronize the main commit processed by this approved run.
+          if [[ "$main_head" != "$released_head" ]]; then
+            echo "::notice::Main advanced during release; the newer production run must synchronize dev."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "$main_head"; then
+            echo "::error::Main no longer contains the validated commit."
+            exit 1
+          fi
+          if git merge-base --is-ancestor "$main_head" "$dev_head"; then
+            echo "Dev already contains current main."
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor "$dev_head" "$main_head"; then
+            # Fast-forward only: no new commit and no loss of dev history.
+            git push origin "$main_head:refs/heads/dev"
+          else
+            # Preserve independent dev commits; abort on any merge conflict.
+            worktree=$(mktemp -d)
+            trap 'git worktree remove --force "$worktree" 2>/dev/null || true' EXIT
+            git worktree add --detach "$worktree" "$dev_head"
+            if ! git -C "$worktree" \
+              -c user.name="Project David Release" \
+              -c user.email="ci@projectdavid.ai" \
+              merge --no-edit -m "chore(sync): merge published main into dev" "$main_head"; then
+              git -C "$worktree" merge --abort || true
+              echo "::error::Main-to-dev conflict; resolve through a reviewed synchronization PR."
+              exit 1
+            fi
+            # A concurrent dev update causes a normal non-fast-forward rejection.
+            git -C "$worktree" push origin HEAD:refs/heads/dev
+          fi
+          echo "Synchronized published main into dev."
