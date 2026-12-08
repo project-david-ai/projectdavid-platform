@@ -50,13 +50,25 @@ When intentionally upgrading an image:
 
 ## First-Party Images (thanosprime/*)
 
-WP005 target: Core `1.68.1` for all seven first-party services. The native
-CPU ingestion image is `thanosprime/projectdavid-core-ingestion-worker:1.69`.
-Registry verification: Linux amd64 child manifest
-`sha256:2d826c86a3efe184f1e195f7894e16f43a67ea0f88dcee8ba0d90c703dbb0cce`.
-This is a published manifest, not yet a verified distributed runtime. The
-historical digest table below is not a record of the 1.68.1 images.
+The current Platform distribution targets Core `1.70` across all seven
+first-party services:
 
+- Core API
+- Sandbox
+- Router
+- Ingestion Worker
+- Inference Worker
+- Training Worker
+- Training API
+
+Both the repository and packaged Compose files reference these images
+using the `1.70` tag.
+
+Production images have been published. Distributed runtime acceptance
+and digest verification remain pending.
+
+The historical digest table below does not represent the Core 1.70
+release.
 Built and published by Project David CI. Pinned by SHA256 digest per platform
 release. Rebuilt on every core push and version-tracked through semantic-release.
 
