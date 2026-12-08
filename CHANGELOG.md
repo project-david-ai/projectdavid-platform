@@ -1,3 +1,10 @@
+## [1.49.2](https://github.com/project-david-ai/projectdavid-platform/compare/v1.49.1...v1.49.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **platform:** release Core 1.70 runtime distribution ([5c6c89b](https://github.com/project-david-ai/projectdavid-platform/commit/5c6c89b5f2ed13955a84306d48dd6e26f36192ca))
+
 ## [1.49.1](https://github.com/project-david-ai/projectdavid-platform/compare/v1.49.0...v1.49.1) (2026-12-03)
 
 
